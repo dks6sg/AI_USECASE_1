@@ -1,0 +1,23 @@
+{
+  "id": 101,
+  "fields": {
+    "System.WorkItemType": "Bug",
+    "System.Title": "FactSalesLine row count mismatch with silver_line_items for 2026-02-09",
+    "System.Description": "<p>Gold layer FactSalesLine has 1,247 rows for 2026-02-09 but silver_line_items has 1,302 rows for the same date. 55 rows are missing in gold.</p><p><b>Impact:</b> Daily sales dashboard showing lower revenue (approx INR 135,000 less).</p><p><b>Steps to reproduce:</b></p><ol><li>SELECT COUNT(*) from silver_line_items WHERE business_date='2026-02-09' -- returns 1302</li><li>SELECT COUNT(*) from gold.FactSalesLine f JOIN gold.DimDate d ON f.date_key=d.date_key WHERE d.full_date='2026-02-09' -- returns 1247</li></ol><p>Suspect the issue is in DF_Silver_To_Gold_FactSalesLine dataflow where null sku values are being dropped instead of handled.</p>",
+    "System.State": "Active",
+    "System.AssignedTo": {
+      "displayName": "Deepak Singh",
+      "uniqueName": "deepak.singh@company.com"
+    },
+    "System.Tags": "data-quality; gold-layer; P1",
+    "System.CreatedDate": "2026-02-10T09:00:00Z",
+    "Microsoft.VSTS.Common.Priority": 1
+  },
+  "relations": [
+    {
+      "rel": "ArtifactLink",
+      "url": "vstfs:///Git/Commit/abc123def456",
+      "attributes": {"name": "Fixed in Commit"}
+    }
+  ]
+}

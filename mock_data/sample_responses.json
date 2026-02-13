@@ -1,0 +1,22 @@
+{
+  "scenario_1_code_question": {
+    "description": "User selects M code validation logic and asks: Show me sample data that fails this validation",
+    "user_query": "Show me sample data that would fail this validation",
+    "code_selection": "AddValidation = Table.AddColumn(AddRecordHash, \"is_valid_record\", each\n    [invoice_no] <> null and [invoice_no] <> \"\" and\n    [transaction_status] <> null and\n    List.Contains({\"COMPLETED\", \"PENDING\", \"CANCELLED\", \"REFUNDED\"}, [transaction_status]) and\n    [store_no] <> null and\n    [exchange_rate] <> null, type logical)",
+    "expected_tools_called": ["get_sample_data", "get_quarantine_records"],
+    "expected_response_includes": ["INV-2026-STR-20032", "transaction_status is NULL", "exchange_rate is null"]
+  },
+  "scenario_2_work_item": {
+    "description": "User provides work item ID and asks to find the code issue",
+    "user_query": "Look at bug #101 and find where in the code the issue is happening",
+    "work_item_id": 101,
+    "expected_tools_called": ["get_work_item", "compare_layers", "search_code", "get_quarantine_records"],
+    "expected_response_includes": ["55 rows missing", "null sku", "DF_Silver_To_Gold_FactSalesLine"]
+  },
+  "scenario_3_reconciliation": {
+    "description": "User asks about row count mismatch between layers",
+    "user_query": "Why is FactSalesLine count different from silver_line_items for 2026-02-09?",
+    "expected_tools_called": ["compare_layers", "get_quarantine_records", "get_sample_data"],
+    "expected_response_includes": ["1302 vs 1247", "55 rows", "null sku dropped"]
+  }
+}

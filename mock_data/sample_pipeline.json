@@ -1,0 +1,84 @@
+{
+  "name": "PL_Bronze_To_Silver_Orchestrator",
+  "properties": {
+    "activities": [
+      {
+        "name": "Generate Batch ID",
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "BatchId",
+          "value": "@concat('BATCH-', formatDateTime(utcnow(), 'yyyyMMdd-HHmmss'))"
+        }
+      },
+      {
+        "name": "Get Last Watermark",
+        "type": "Lookup",
+        "dependsOn": [{"activity": "Generate Batch ID", "dependencyConditions": ["Succeeded"]}],
+        "typeProperties": {
+          "source": {
+            "type": "SqlDWSource",
+            "sqlReaderQuery": "SELECT MAX(last_processed_timestamp) as last_watermark FROM silver_etl_watermark WHERE table_name = 'silver_transactions' AND status = 'SUCCESS'"
+          }
+        },
+        "policy": {"retry": 2, "retryIntervalInSeconds": 30}
+      },
+      {
+        "name": "DF_Transactions",
+        "type": "ExecuteDataflow",
+        "dependsOn": [{"activity": "Get Last Watermark", "dependencyConditions": ["Succeeded"]}],
+        "typeProperties": {
+          "dataflow": {"referenceName": "DF_Bronze_To_Silver_Transactions"},
+          "parameters": {
+            "WorkspaceId": {"value": "@pipeline().parameters.WorkspaceId"},
+            "LakehouseId": {"value": "@pipeline().parameters.LakehouseId"},
+            "BatchId": {"value": "@variables('BatchId')"}
+          }
+        },
+        "policy": {"timeout": "02:00:00", "retry": 2, "retryIntervalInSeconds": 30}
+      },
+      {
+        "name": "DF_Customers",
+        "type": "ExecuteDataflow",
+        "dependsOn": [{"activity": "Get Last Watermark", "dependencyConditions": ["Succeeded"]}],
+        "typeProperties": {
+          "dataflow": {"referenceName": "DF_Bronze_To_Silver_Customers"}
+        },
+        "policy": {"timeout": "02:00:00"}
+      },
+      {
+        "name": "DF_LineItems",
+        "type": "ExecuteDataflow",
+        "dependsOn": [{"activity": "DF_Transactions", "dependencyConditions": ["Succeeded"]}],
+        "typeProperties": {
+          "dataflow": {"referenceName": "DF_Bronze_To_Silver_LineItems"}
+        },
+        "policy": {"timeout": "02:00:00"}
+      },
+      {
+        "name": "Update Watermark",
+        "type": "Script",
+        "dependsOn": [
+          {"activity": "DF_Transactions", "dependencyConditions": ["Succeeded"]},
+          {"activity": "DF_Customers", "dependencyConditions": ["Succeeded"]},
+          {"activity": "DF_LineItems", "dependencyConditions": ["Succeeded"]}
+        ],
+        "typeProperties": {
+          "scripts": [{
+            "type": "Query",
+            "text": "MERGE silver_etl_watermark AS target USING (SELECT 'silver_transactions' as table_name, GETUTCDATE() as ts) AS source ON target.table_name = source.table_name WHEN MATCHED THEN UPDATE SET last_processed_timestamp = source.ts, status = 'SUCCESS' WHEN NOT MATCHED THEN INSERT (table_name, last_processed_timestamp, status) VALUES (source.table_name, source.ts, 'SUCCESS');"
+          }]
+        }
+      }
+    ],
+    "parameters": {
+      "WorkspaceId": {"type": "string"},
+      "LakehouseId": {"type": "string"},
+      "EnableIncremental": {"type": "bool", "defaultValue": true}
+    },
+    "variables": {
+      "BatchId": {"type": "String"},
+      "PipelineStatus": {"type": "String", "defaultValue": "RUNNING"}
+    },
+    "annotations": ["BronzeToSilver", "Orchestrator", "ETL"]
+  }
+}
